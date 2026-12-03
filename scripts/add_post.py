@@ -27,7 +27,13 @@ post.json fields:
               ["invitation", "calendar", "rings"]. Names: see MOTIFS in scripts/cover/motifs.cjs
               (envelope letter flowers rings invitation phone laptop plane globe calendar gift heart
               mugs moon pin cake tree photos cards clock). The script draws blog/<slug>/cover.jpg in
-              this site's look; open it and look at it before pushing.
+              this site's look; open it and look at it before pushing. It is also the fallback when
+              a photo can't be used.
+  photo       optional, for posts about people (couples, weddings, long distance, family, friends):
+              {"url": "https://www.pexels.com/photo/<words>-<id>/", "photographer": "<name on the
+              page>", "alt": "<what the photo shows, one sentence>"}. The script downloads it, crops it
+              to 1200x630 as blog/<slug>/cover.jpg and adds "Photo: <name> on Pexels" under it. If the
+              download fails, the drawn picture is used instead. See scripts/BLOG_GUIDE.md for the rules.
   date        optional YYYY-MM-DD (defaults to today)
 
 Also rebuilds blog/index.html, the "From the blog" block on the home page, and sitemap.xml.
@@ -65,7 +71,36 @@ def make_picture(slug, motifs, out):
     if os.path.getsize(out) > PICTURE_MAX_KB * 1024:
         return f"picture is {os.path.getsize(out) // 1024} KB (max {PICTURE_MAX_KB})"
     return None
-esc = lambda s: html.escape(s, quote=True)
+
+PEXELS_PAGE = re.compile(r"^https://www\.pexels\.com/photo/(?:[a-z0-9-]+-)?(\d{3,12})/$")
+
+def used_photo_ids():
+    ids = set()
+    for f in glob.glob("blog/*/index.html"):
+        ids.update(re.findall(r"pexels\.com/photo/(?:[a-z0-9-]+-)?(\d{3,12})/", open(f, encoding="utf-8").read()))
+    return ids
+
+def make_photo(photo, out):
+    """Download a Pexels photo and crop it to 1200x630 JPEG. Returns an error message or None."""
+    pid = PEXELS_PAGE.match(photo["url"]).group(1)
+    src = f"https://images.pexels.com/photos/{pid}/pexels-photo-{pid}.jpeg?auto=compress&cs=tinysrgb&w=1600"
+    try:
+        from PIL import Image, ImageOps
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = os.path.join(tmp, "photo.jpg")
+            r = subprocess.run(["curl", "-fsSL", "--max-time", "60", "-o", raw, src], capture_output=True, text=True, timeout=90)
+            if r.returncode != 0: return f"photo download failed ({src})"
+            im = ImageOps.exif_transpose(Image.open(raw)).convert("RGB")
+            if im.width < 1000 or im.height < 525: return f"photo too small ({im.width}x{im.height})"
+            im = ImageOps.fit(im, (1200, 630), Image.LANCZOS, centering=(0.5, 0.42))
+            for q in (82, 74, 66, 58, 50):
+                im.save(out, "JPEG", quality=q, optimize=True, progressive=True)
+                if os.path.getsize(out) <= PICTURE_MAX_KB * 1024: return None
+            return f"photo stays over {PICTURE_MAX_KB} KB"
+    except Exception as e:
+        return f"photo not used: {e}"
+
+esc =lambda s: html.escape(s, quote=True)
 utm = lambda path, c: f"https://sendlove.io{path}?utm_source={KEY}&amp;utm_medium=referral&amp;utm_campaign=blog-{c}"
 
 def parts():
@@ -163,9 +198,18 @@ def validate_post(p, posts):
     else:
         for m in pic:
             if m not in MOTIFS: errs.append(f'unknown picture motif "{m}" (choose from: {" ".join(MOTIFS)})')
+    photo = p.get("photo")
+    if photo is not None:
+        if not isinstance(photo, dict): errs.append('photo must be {"url": ..., "photographer": ..., "alt": ...}')
+        else:
+            m = PEXELS_PAGE.match(str(photo.get("url", "")))
+            if not m: errs.append("photo url must be a Pexels photo page: https://www.pexels.com/photo/<words>-<id>/")
+            elif m.group(1) in used_photo_ids(): errs.append(f"photo {m.group(1)} is already used by another post on this site")
+            if not 2 <= len(str(photo.get("photographer", "")).strip()) <= 60: errs.append("photo photographer: the name on the Pexels page")
+            if not 15 <= len(str(photo.get("alt", "")).strip()) <= 160: errs.append("photo alt: one sentence (15-160 characters) saying what the photo shows")
     return errs
 
-def render_post(p, picture=True):
+def render_post(p, picture=True, photo=None):
     date = p.get("date") or datetime.date.today().isoformat()
     url = f"{BASE}/blog/{p['slug']}/"
     by = {x["slug"]: x for x in existing_posts()}
@@ -187,8 +231,12 @@ def render_post(p, picture=True):
 """
     nice = datetime.date.fromisoformat(date).strftime("%B %-d, %Y")
     cover = f"{BASE}/blog/{p['slug']}/cover.jpg" if picture else f"{BASE}/og-image.png"
-    cover_img = (f'    <img src="/blog/{p["slug"]}/cover.jpg" alt="" width="1200" height="630" decoding="async" fetchpriority="high"'
+    alt = esc(photo["alt"].strip()) if photo else ""
+    cover_img = (f'    <img src="/blog/{p["slug"]}/cover.jpg" alt="{alt}" width="1200" height="630" decoding="async" fetchpriority="high"'
                  ' style="display:block;width:100%;height:auto;border-radius:16px;margin:6px 0 22px">\n') if picture else ""
+    if picture and photo:
+        cover_img += (f'    <p class="meta" style="margin:-14px 0 22px;font-size:.8rem">Photo: <a href="{esc(photo["url"])}" target="_blank"'
+                      f' rel="nofollow noopener noreferrer">{esc(photo["photographer"].strip())}</a> on Pexels</p>\n')
     ld = {"@context": "https://schema.org", "@graph": [
         {"@type": "BlogPosting", "headline": p["title"], "description": p["desc"], "url": url, "mainEntityOfPage": url,
          "datePublished": date, "dateModified": date, "inLanguage": "en", "image": cover,
@@ -262,19 +310,32 @@ if __name__ == "__main__":
     if errs:
         print("NOT PUBLISHED. Fix these:\n- " + "\n- ".join(errs)); sys.exit(1)
     if "--check" in sys.argv:
+        notes = []
         with tempfile.TemporaryDirectory() as tmp:
+            if p.get("photo"):
+                perr = make_photo(p["photo"], os.path.join(tmp, "photo.jpg"))
+                notes.append(f"WARNING, the photo can't be used ({perr}), the drawn picture would be used" if perr else "photo OK")
             err = make_picture(p["slug"], p["picture"], os.path.join(tmp, "cover.jpg"))
-        note = f"WARNING, it would be published without its picture: {err}" if err else "picture OK"
-        print(f"OK: {words(p['body'])} words, {note}, ready to publish"); sys.exit(0)
+        notes.append(f"WARNING, the drawn picture can't be made: {err}" if err else "drawn picture OK")
+        print(f"OK: {words(p['body'])} words, {', '.join(notes)}, ready to publish"); sys.exit(0)
     os.makedirs(f"blog/{p['slug']}", exist_ok=True)
     cover_file = f"blog/{p['slug']}/cover.jpg"
-    # A machine that cannot draw (no node or browser) still publishes the post, without its picture,
-    # and says so: a missing picture must never stop the blog.
-    err = make_picture(p["slug"], p["picture"], cover_file)
-    if err:
-        if os.path.exists(cover_file): os.remove(cover_file)
-        print(f"WARNING: publishing without its picture ({err}). Say so in the report.")
-    out = render_post(p, picture=os.path.exists(cover_file))
+    # A photo that can't be used falls back to the drawn picture, and a machine that cannot draw (no
+    # node or browser) still publishes the post without a picture, and says so: a picture problem must
+    # never stop the blog.
+    photo = p.get("photo")
+    if photo:
+        perr = make_photo(photo, cover_file)
+        if perr:
+            photo = None
+            if os.path.exists(cover_file): os.remove(cover_file)
+            print(f"WARNING: the photo can't be used ({perr}); using the drawn picture. Say so in the report.")
+    if not photo:
+        err = make_picture(p["slug"], p["picture"], cover_file)
+        if err:
+            if os.path.exists(cover_file): os.remove(cover_file)
+            print(f"WARNING: publishing without its picture ({err}). Say so in the report.")
+    out = render_post(p, picture=os.path.exists(cover_file), photo=photo)
     open(f"blog/{p['slug']}/index.html", "w", encoding="utf-8").write(out)
     rebuild_shared()
     errs = check_site()

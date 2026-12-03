@@ -117,14 +117,28 @@ posts, and AI answers (Google AI Overviews, ChatGPT, Perplexity) quote pages tha
 - Always link to 2–3 existing posts or guide pages on the same site with relative links
   (`/blog/slug/`, `/guide-slug/`), and list 2–3 in `related`.
 
-## The post's picture (every new post, Andrew, November 2026, SEN-336)
-- Every new post has a picture: set `"picture"` in post.json to 2 or 3 motifs that show what the post is
-  about, the first drawn largest (motif names are in scripts/add_post.py). Examples: a wedding RSVP post
-  `["invitation", "calendar", "rings"]`, a long-distance Christmas gift post `["gift", "plane", "tree"]`,
-  a "what to write" post `["letter", "envelope", "heart"]`.
-- The script draws `blog/<slug>/cover.jpg` in this site's own look (an illustration with no words), shows
-  it at the top of the post and uses it for link previews and Google. Open the picture and look at it
-  before you push. Posts published before 3 December 2026 keep no picture.
+## The post's picture (every new post, Andrew, November and 2 December 2026, SEN-336)
+Every new post has a picture. Posts published before 3 December 2026 keep no picture.
+- **A real photo when the post is about people** (couples, weddings, long distance, family, friends):
+  1. Search with WebSearch, limited to the domain `pexels.com`: `pexels photo <topic words>` (for example
+     `pexels photo bride and groom holding hands`).
+  2. Open the best candidate page with WebFetch and confirm what it shows and the photographer's name.
+  3. Use it only if all of these are true: it clearly matches the post; only adults; no famous or
+     recognisable public figure; no visible brand or logo (look at the back of phones, tablets and laptops too); no text in the photo. Never present it as a
+     SendLove customer, a review or a testimonial. Never reuse a photo another post on this site uses
+     (the script refuses it).
+  4. Add `"photo": {"url": "https://www.pexels.com/photo/<words>-<id>/", "photographer": "<name>",
+     "alt": "<what the photo shows, one sentence>"}` to post.json. The script downloads it, crops it to
+     1200x630 and puts "Photo: <name> on Pexels" under it.
+- **Otherwise a drawn picture** in this site's own look (an illustration with no words): `"picture"`
+  lists 2 or 3 motifs that show what the post is about, the first drawn largest (names in
+  scripts/add_post.py). Examples: a wedding RSVP post `["invitation", "calendar", "rings"]`, a
+  long-distance Christmas gift post `["gift", "plane", "tree"]`, a "what to write" post
+  `["letter", "envelope", "heart"]`. `"picture"` is always required: it is also the fallback when the
+  photo can't be used.
+- The picture goes at the top of the post as `blog/<slug>/cover.jpg` and is used for link previews and
+  Google. Open it and look at it before you push. If no photo fits or the download fails, the drawn
+  picture is used; a picture problem never stops a post (the script says so: mention it in the report).
 
 ## Topic bank (pick one that isn't already published; you may also choose a better keyword you find)
 ### sendvirtualgifts.com

@@ -24,10 +24,19 @@ Andrew (the owner) can edit this file at any time; the latest version always win
 - Seasonal posts (Valentine's Day, Christmas, Mother's Day) are allowed and useful when published
   6–10 weeks before the date. Most posts should still be evergreen.
 
-## Facts you may state about SendLove (check sendlove.io before each run in case they changed)
-- Gifts sent as a link: Love Letter, The Price of Love, Photo Album, Why I Love You, Countdown to Reunion,
-  Make Them Say Yes (the No button runs away), Virtual Flowers, Notebook, Puzzle Gift, Plan a Date,
-  Inside My Heart, Lebanese Love Box. Check https://sendlove.io for the current list and exact names.
+## Facts you may state about SendLove (check https://sendlove.io/templates before each run in case they changed)
+- Gifts sent as a link. Free to make and send: Love Letter, Secret Love Message, Reasons Why I Love You,
+  Loves Me, Loves Me Not, Will You Be My Girlfriend?, Virtual Flowers, Digital Flower, Digital Bouquet,
+  I Love You in Different Languages. Each has a paid Premium version (Premium Love Letter, Premium Secret
+  Love Message, Why I Love You, Love Flower, Premium Will You Be My Girlfriend?, Premium Virtual Flowers,
+  Premium Digital Flower, Premium Digital Bouquet, Love in Every Language).
+- Other paid gifts: The Price of Love, Photo Album, Countdown to Reunion, Notebook, Puzzle Gift, Plan a Date,
+  Lebanese Love Box. The recipient always opens a gift for free.
+- Free activities for couples at https://sendlove.io/free: Love Coupons, Love Language Quiz, Couples
+  Compatibility Test, How Well Do You Know Me?, Would You Rather for Couples, 36 Questions to Fall in Love,
+  Truth or Dare for Couples; free Wedding Games at https://sendlove.io/wedding-games.
+- Old names you may still see in older posts: "Make Them Say Yes" is now Will You Be My Girlfriend?, and
+  "Inside My Heart" is now Premium Secret Love Message. Use the new names.
 - Wedding invitations at https://sendlove.io/weddings: a free version (a simple card in a sealed envelope),
   and paid Premium and Luxurious versions with photos, venue details, RSVP with guest list and export,
   personal guest links sent by WhatsApp in each guest's language, gift details (Whish Money, bank details
@@ -37,8 +46,9 @@ Andrew (the owner) can edit this file at any time; the latest version always win
 ## Hard rules (the publishing script rejects posts that break the first four)
 1. **No prices anywhere.** No "$", no amounts, in titles, descriptions, body or FAQ.
 2. **Never mention accounts or sign-up**, in either direction.
-3. **"Free" only for genuinely free products:** the Love Letter and the free wedding invitation.
-   Never call a paid gift or the Premium/Luxurious invitation free.
+3. **"Free" only for genuinely free products:** the free gifts listed above, the free activities and
+   wedding games, and the free wedding invitation. Never call a paid gift, a Premium gift or the
+   Premium/Luxurious invitation free.
 4. **No stock AI phrasing:** never "delve", "tapestry", "in today's...", "whether you're...", "game-changer",
    "unlock", "elevate", "seamless". At most 3 em dashes in a whole post; prefer commas and periods.
 5. **No invented facts.** No made-up statistics, studies, quotes, testimonials, customer stories, or
@@ -70,6 +80,24 @@ Andrew (the owner) can edit this file at any time; the latest version always win
   but it's six weeks away"). Specific beats general every time.
 - Don't stack everything into lists of three. Use lists where a reader would scan; use prose elsewhere.
 - No "In conclusion". End with a practical next step.
+
+## Clusters and format (SEO and AEO rules, Andrew, 26 November 2026, SEN-336)
+Google ranks a site that covers a subject in depth (a cluster of linked posts) above a site of scattered
+posts, and AI answers (Google AI Overviews, ChatGPT, Perplexity) quote pages that answer clearly.
+- **Build clusters, not one-off posts.** Every post belongs to one cluster of this site's blog (for example
+  wedding invitations, long-distance relationships, gifts for partners, gifts for family and friends, what
+  to write). Prefer clusters that already have 2 or more posts, and fill their gaps.
+- **Link inside the cluster.** Link to the cluster's main post (its oldest or broadest) and to 2–3 other
+  posts of the same cluster, with descriptive anchor text (never "click here"). Existing posts are never
+  edited in these runs.
+- **Match the format Google already ranks.** Before writing, search the target query and look at the top
+  results. If most are lists, write a list; if they are how-tos, templates or examples, do the same. Copy
+  the format, never the text.
+- **Target one clear search.** One main query per post (in the title, the h1, the quick answer and one H2),
+  a few close variants. Prefer specific, lower-competition questions over broad head terms.
+- **Write for AI answers too.** The quick answer fully answers the query in 2–3 sentences. Phrase most H2s
+  as the questions people ask next. Put a short summary list or table near the top when the topic allows.
+  Use the real "People also ask" questions for the FAQ.
 
 ## SEO and AEO structure for every post
 - **Keyword:** pick one main search phrase and 3–6 close variations. Before writing, search the web for the

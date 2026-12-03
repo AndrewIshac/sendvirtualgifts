@@ -117,6 +117,15 @@ posts, and AI answers (Google AI Overviews, ChatGPT, Perplexity) quote pages tha
 - Always link to 2–3 existing posts or guide pages on the same site with relative links
   (`/blog/slug/`, `/guide-slug/`), and list 2–3 in `related`.
 
+## The post's picture (every new post, Andrew, November 2026, SEN-336)
+- Every new post has a picture: set `"picture"` in post.json to 2 or 3 motifs that show what the post is
+  about, the first drawn largest (motif names are in scripts/add_post.py). Examples: a wedding RSVP post
+  `["invitation", "calendar", "rings"]`, a long-distance Christmas gift post `["gift", "plane", "tree"]`,
+  a "what to write" post `["letter", "envelope", "heart"]`.
+- The script draws `blog/<slug>/cover.jpg` in this site's own look (an illustration with no words), shows
+  it at the top of the post and uses it for link previews and Google. Open the picture and look at it
+  before you push. Posts published before 3 December 2026 keep no picture.
+
 ## Topic bank (pick one that isn't already published; you may also choose a better keyword you find)
 ### sendvirtualgifts.com
 - virtual wedding invitations: how they work and how to send them

@@ -23,11 +23,16 @@ post.json fields:
   guides      optional list of existing guide page slugs on THIS site
   cta         optional: "weddings" (box linking sendlove.io/weddings), "gifts" (box linking sendlove.io),
               or omit for no box. Only add a box when the post is genuinely about gifts or invitations.
+  picture     2 or 3 motifs for the post's picture, the first drawn largest (required), e.g.
+              ["invitation", "calendar", "rings"]. Names: see MOTIFS in scripts/cover/motifs.cjs
+              (envelope letter flowers rings invitation phone laptop plane globe calendar gift heart
+              mugs moon pin cake tree photos cards clock). The script draws blog/<slug>/cover.jpg in
+              this site's look; open it and look at it before pushing.
   date        optional YYYY-MM-DD (defaults to today)
 
 Also rebuilds blog/index.html, the "From the blog" block on the home page, and sitemap.xml.
 """
-import datetime, glob, html, json, os, re, sys
+import datetime, glob, html, json, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -45,6 +50,21 @@ SITE = {
 }[KEY]
 
 BLOG_CSS_MARK = ".note{"
+MOTIFS = re.findall(r"^  (\w+): \(p, lw\)", open("scripts/cover/motifs.cjs", encoding="utf-8").read(), re.M)
+PICTURE_MAX_KB = 200
+
+def make_picture(slug, motifs, out):
+    """Draw the post's picture (scripts/cover/make_cover.cjs). Returns an error message or None."""
+    try:
+        r = subprocess.run(["node", "scripts/cover/make_cover.cjs", slug, ",".join(motifs), out],
+                           capture_output=True, text=True, timeout=180)
+    except Exception as e:
+        return f"picture not made: {e}"
+    if r.returncode != 0 or not os.path.exists(out):
+        return "picture not made: " + (r.stderr or r.stdout).strip()[-600:]
+    if os.path.getsize(out) > PICTURE_MAX_KB * 1024:
+        return f"picture is {os.path.getsize(out) // 1024} KB (max {PICTURE_MAX_KB})"
+    return None
 esc = lambda s: html.escape(s, quote=True)
 utm = lambda path, c: f"https://sendlove.io{path}?utm_source={KEY}&amp;utm_medium=referral&amp;utm_campaign=blog-{c}"
 
@@ -56,8 +76,10 @@ def parts():
     footer = re.search(r'(<footer class="site-foot">.*?</footer>)', home, re.S).group(1)
     return style, head, header, footer
 
-def page(title, desc, url, ld, body, og="article"):
+def page(title, desc, url, ld, body, og="article", image=None):
     style, head, header, footer = parts()
+    if image:
+        head = head.replace(f'<meta property="og:image" content="{BASE}/og-image.png">', f'<meta property="og:image" content="{image}">')
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -135,9 +157,15 @@ def validate_post(p, posts):
         if not os.path.exists(t): errs.append(f"broken internal link in body: {href}")
     if "<h1" in p["body"]: errs.append("body must not contain <h1>")
     if p.get("cta") not in (None, "", "gifts", "weddings"): errs.append('cta must be "gifts", "weddings" or omitted')
+    pic = p.get("picture")
+    if not isinstance(pic, list) or not 2 <= len(pic) <= 3:
+        errs.append('picture needs 2 or 3 motifs, e.g. ["envelope", "letter", "heart"]')
+    else:
+        for m in pic:
+            if m not in MOTIFS: errs.append(f'unknown picture motif "{m}" (choose from: {" ".join(MOTIFS)})')
     return errs
 
-def render_post(p):
+def render_post(p, picture=True):
     date = p.get("date") or datetime.date.today().isoformat()
     url = f"{BASE}/blog/{p['slug']}/"
     by = {x["slug"]: x for x in existing_posts()}
@@ -158,9 +186,12 @@ def render_post(p):
     </div>
 """
     nice = datetime.date.fromisoformat(date).strftime("%B %-d, %Y")
+    cover = f"{BASE}/blog/{p['slug']}/cover.jpg" if picture else f"{BASE}/og-image.png"
+    cover_img = (f'    <img src="/blog/{p["slug"]}/cover.jpg" alt="" width="1200" height="630" decoding="async" fetchpriority="high"'
+                 ' style="display:block;width:100%;height:auto;border-radius:16px;margin:6px 0 22px">\n') if picture else ""
     ld = {"@context": "https://schema.org", "@graph": [
         {"@type": "BlogPosting", "headline": p["title"], "description": p["desc"], "url": url, "mainEntityOfPage": url,
-         "datePublished": date, "dateModified": date, "inLanguage": "en", "image": f"{BASE}/og-image.png",
+         "datePublished": date, "dateModified": date, "inLanguage": "en", "image": cover,
          "author": {"@type": "Organization", "name": "SendLove team", "url": "https://sendlove.io/"},
          "publisher": {"@type": "Organization", "name": SITE["name"], "logo": {"@type": "ImageObject", "url": f"{BASE}/icon-512.png"}}},
         {"@type": "BreadcrumbList", "itemListElement": [
@@ -172,7 +203,7 @@ def render_post(p):
     <div class="crumbs"><a href="/">Home</a> › <a href="/blog/">Blog</a> › {esc(p['nav'])}</div>
     <h1>{esc(p['h1'])}</h1>
     <p class="meta">By the SendLove team · <time datetime="{date}">{nice}</time></p>
-    <div class="quick"><strong>Quick answer</strong><p>{esc(p['quick'])}</p></div>
+{cover_img}    <div class="quick"><strong>Quick answer</strong><p>{esc(p['quick'])}</p></div>
     <p class="lead">{esc(p['lead'])}</p>
     {SITE['disc'] if p.get('disclosure') else ''}
 {body}
@@ -183,7 +214,7 @@ def render_post(p):
     <h2>Keep reading</h2>
     <div class="related">{related}</div>
   </article>"""
-    return page(p["title"], p["desc"], url, ld, art)
+    return page(p["title"], p["desc"], url, ld, art, image=cover if picture else None)
 
 def rebuild_shared():
     global home
@@ -231,9 +262,19 @@ if __name__ == "__main__":
     if errs:
         print("NOT PUBLISHED. Fix these:\n- " + "\n- ".join(errs)); sys.exit(1)
     if "--check" in sys.argv:
-        print(f"OK: {words(p['body'])} words, ready to publish"); sys.exit(0)
-    out = render_post(p)
+        with tempfile.TemporaryDirectory() as tmp:
+            err = make_picture(p["slug"], p["picture"], os.path.join(tmp, "cover.jpg"))
+        note = f"WARNING, it would be published without its picture: {err}" if err else "picture OK"
+        print(f"OK: {words(p['body'])} words, {note}, ready to publish"); sys.exit(0)
     os.makedirs(f"blog/{p['slug']}", exist_ok=True)
+    cover_file = f"blog/{p['slug']}/cover.jpg"
+    # A machine that cannot draw (no node or browser) still publishes the post, without its picture,
+    # and says so: a missing picture must never stop the blog.
+    err = make_picture(p["slug"], p["picture"], cover_file)
+    if err:
+        if os.path.exists(cover_file): os.remove(cover_file)
+        print(f"WARNING: publishing without its picture ({err}). Say so in the report.")
+    out = render_post(p, picture=os.path.exists(cover_file))
     open(f"blog/{p['slug']}/index.html", "w", encoding="utf-8").write(out)
     rebuild_shared()
     errs = check_site()
